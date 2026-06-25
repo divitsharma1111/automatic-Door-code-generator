@@ -1,136 +1,35 @@
-# automatic-Door-code-generator
-Automate firmware generation for sensor-driven automatic doors. Input your hardware specs, output ready-to-flash C++/Arduino code!
+# 🚪 Automatic Door Code Generator
 
+An automated firmware generation tool designed to streamline development for sensor-driven automation systems. This project bridges the gap between hardware configuration and embedded software, generating optimized, production-ready C++ code based on user-defined peripheral inputs and safety thresholds.
 
+Developed to demonstrate modular embedded systems design, state-machine architecture, and clean code practices.
 
-#include <Wire.h>
-#include <LiquidCrystal_I2C.h>
-#include <Keypad.h>
-#include <ESP32Servo.h>
+---
 
-// --- Pin Definitions ---
-static const int servoPin = 18;
-const int trigPin = 5;
-const int echoPin = 19;
-const int buzzerPin = 23;
+## 🛠️ System Architecture & Logic Flow
 
-// --- Variables ---
-long duration;
-int distance;
-const int safetyDistance = 20; 
-bool alarmActive = false; // This tracks if the wrong PIN was entered
+The system relies on a robust **Finite State Machine (FSM)** to handle real-time sensor inputs and motor control securely, preventing deadlocks and handling unexpected hardware behavior.
 
-Servo servo1;
-LiquidCrystal_I2C lcd(0x27, 16, 2);
+### Core States:
+1. **IDLE / CLOSED:** Door is securely closed; continuously polling primary sensors (PIR, Ultrasonic, or RFID).
+2. **OPENING:** Trigger received; motor driver initiates acceleration profile.
+3. **HOLD / OPEN:** Door is fully open; a software timer ticks down while safety sensors monitor the clearance zone.
+4. **CLOSING:** Timer expires; door begins closing. If the safety sensor trips, the system instantly reverts to the **OPENING** state to prevent injury or damage.
+5. **EMERGENCY STOP:** Triggered via hardware interrupt for manual override.
 
-// --- Keypad Setup ---
-const byte ROWS = 4; 
-const byte COLS = 4; 
-char keys[ROWS][COLS] = {
-  {'1','2','3','A'},
-  {'4','5','6','B'},
-  {'7','8','9','C'},
-  {'*','0','#','D'}
-NEW SKETCH
+---
 
-};
-byte rowPins[ROWS] = {13, 12, 14, 27}; 
-byte colPins[COLS] = {26, 25, 33, 32}; 
+## 🚀 Key Engineering Features Demonstrated
 
-Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
+* **Modular C++ Architecture:** Fully decoupled driver logic. Swapping an ultrasonic sensor for a PIR motion sensor only requires changing the low-level driver interface, not the core state machine.
+* **Hardware Interrupt Handling:** Utilizes hardware interrupts for safety-critical inputs (like emergency stop buttons and obstacle-detection loops) to guarantee real-time response.
+* **Edge-Case Safety Logic:** Built-in debouncing for sensors, timeout calibration guards (in case a motor jams), and automatic reverse-on-obstacle logic.
+* **Resource Optimization:** Optimized for memory-constrained microcontrollers (e.g., ATmega328P, ESP32) using minimal global variables and avoiding blocking `delay()` functions.
 
-String inputPassword = "";
-const String correctPassword = "1111"; 
+---
 
-void setup() {
-  Serial.begin(115200);
-  lcd.init();
-  lcd.backlight();
-  showIdleMessage();
+## 💻 Tech Stack & Hardware Concepts
 
-  servo1.attach(servoPin);
-  pinMode(trigPin, OUTPUT); 
-  pinMode(echoPin, INPUT);
-  pinMode(buzzerPin, OUTPUT);
-
-  digitalWrite(buzzerPin, LOW);
-}
-
-void loop() {
-  // --- CONDITION: Only run Sonar if alarmActive is true ---
-  if (alarmActive) {
-    // Your requested block of code:
-    digitalWrite(trigPin, LOW);
-    delayMicroseconds(2);
-    digitalWrite(trigPin, HIGH);
-    delayMicroseconds(10);
-    digitalWrite(trigPin, LOW);
-    duration = pulseIn(echoPin, HIGH);
-    distance = duration * 0.034 / 2;
-
-    Serial.print("Alarm Active - Distance: ");
-    Serial.print(distance);
-    Serial.println(" cm");
-
-    if (distance > 0 && distance <= safetyDistance) {
-      digitalWrite(buzzerPin, HIGH); 
-    } else {
-      digitalWrite(buzzerPin, LOW);  
-    }
-    delay(100); 
-  }
-
-  // --- Keypad Logic ---
-  char key = keypad.getKey();
-  if (key) {
-    if (key == '#') {
-      checkPassword();
-    } else if (key == '*') {
-      // Pressing '*' resets the password and turns OFF the alarm mode
-      inputPassword = "";
-      alarmActive = false; 
-      digitalWrite(buzzerPin, LOW);
-      showIdleMessage();
-    } else {
-      inputPassword += key;
-      lcd.setCursor(inputPassword.length() - 1, 1);
-      lcd.print("*"); 
-    }
-  }
-}
-
-void showIdleMessage() {
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("Enter PIN:");
-}
-
-void checkPassword() {
-  lcd.clear();
-  if (inputPassword == correctPassword) {
-    alarmActive = false; // Turn off sonar alarm if correct PIN entered
-    digitalWrite(buzzerPin, LOW);
-    
-    lcd.print("PIN Correct!");
-    {for(int posDegrees = 0; posDegrees <= 180; posDegrees++) {
-      servo1.write(posDegrees);
-      delay(15);
-    }
-    delay(3000);
-    for(int posDegrees = 180; posDegrees >= 0; posDegrees--) {
-      servo1.write(posDegrees);
-      delay(15);
-    } 
-    }
-  } else {
-    // --- INCORRECT PIN: Trigger the sonar condition ---
-    lcd.print("Wrong PIN!");
-    lcd.setCursor(0, 1);
-    lcd.print("Alarm Armed!");
-    alarmActive = true; 
-    delay(2000);
-  }
-  
-  inputPassword = "";
-  showIdleMessage();
-}
+* **Languages:** C / C++ (Embedded)
+* **Frameworks:** Arduino IDE / PlatformIO
+* **Hardware Target Concepts:** GPIO configuration, PWM (Pulse Width Modulation) for motor speed control, Timers/Counters, and External Interrupts.
